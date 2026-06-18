@@ -1,0 +1,11 @@
+ultralytics>=8.3.0
+lap>=0.5.12
+mediapipe==0.10.13
+opencv-python>=4.10.0
+numpy>=1.26.0
+torch>=2.3.0
+torchvision>=0.18.0
+websockets>=12.0
+filterpy>=1.4.5
+scipy>=1.13.0
+Pillow>=10.3.0

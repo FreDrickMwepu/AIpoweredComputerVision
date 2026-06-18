@@ -1,0 +1,68 @@
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --orange:      #ff8c00;
+  --orange-dim:  #cc6e00;
+  --bg:          #0f0f0f;
+  --bg-card:     #1a1a1a;
+  --bg-card2:    #222;
+  --border:      #2e2e2e;
+  --text:        #f0f0f0;
+  --text-sub:    #888;
+  --green:       #00e676;
+  --red:         #f44336;
+  --font:        "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  overflow: hidden;
+  user-select: none;
+}
+
+.card-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--orange);
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.card-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 10px 0;
+}
+
+.card-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2px 0;
+}
+
+.sub-label {
+  color: var(--text-sub);
+  font-size: 12px;
+}
+
+.sub-value {
+  color: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  font-size: 0.45em;
+  color: var(--text-sub);
+  font-weight: 400;
+  letter-spacing: 0.05em;
+}

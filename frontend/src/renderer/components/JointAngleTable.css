@@ -1,0 +1,41 @@
+.joint-table-card {
+  flex: 1;
+  padding: 10px 14px;
+  background: var(--bg-card);
+  overflow: auto;
+}
+
+.joint-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.joint-table th {
+  text-align: left;
+  padding: 4px 8px 6px 0;
+  color: var(--orange);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+}
+
+.joint-table th:nth-child(2),
+.joint-table th:nth-child(3) {
+  text-align: right;
+}
+
+.joint-table td {
+  padding: 5px 0;
+  color: var(--text);
+  border-bottom: 1px solid #1e1e1e;
+}
+
+.joint-table td:nth-child(2),
+.joint-table td:nth-child(3) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-sub);
+}

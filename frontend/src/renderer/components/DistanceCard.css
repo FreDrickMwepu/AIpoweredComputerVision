@@ -1,0 +1,17 @@
+.distance-card {}
+
+.distance-value {
+  font-size: 38px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  line-height: 1;
+  margin-bottom: 10px;
+}
+
+.axis {
+  color: var(--orange);
+  font-weight: 700;
+  font-size: 12px;
+  width: 16px;
+}

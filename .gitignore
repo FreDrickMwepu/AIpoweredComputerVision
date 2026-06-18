@@ -1,0 +1,44 @@
+# Python virtual environments
+backend/.venv/
+**/.venv/
+
+# Python caches / bytecode
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.pytype/
+.coverage
+coverage/
+
+# Node / Electron
+frontend/node_modules/
+frontend/dist/
+frontend/.cache/
+frontend/.eslintcache
+
+# Large model / data files
+*.pt
+*.onnx
+*.bin
+models/
+backend/yolo11n.pt
+backend/yolo11n-pose.pt
+
+# Environment variables and secrets
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.p12
+*.crt
+*.token
+*.secret
+
+# Logs and local OS files
+*.log
+.DS_Store
+Thumbs.db
