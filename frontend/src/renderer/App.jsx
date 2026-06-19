@@ -66,12 +66,28 @@ export default function App() {
     };
   }, [connect]);
 
+  const handleKill = useCallback(() => {
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ command: "shutdown" }));
+    }
+    clearTimeout(reconnectTimer.current);
+    wsRef.current?.close();
+    setTimeout(() => window.electronAPI?.quit(), 300);
+  }, []);
+
   return (
     <div className="app-root">
       <header className="app-header">
         <span className="app-title">CV Sports Analytics</span>
         <span className={`status-dot ${connected ? "online" : "offline"}`} />
         <span className="status-label">{connected ? "LIVE" : "CONNECTING…"}</span>
+        <button className="kill-btn" onClick={handleKill} title="Stop & close">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+            <line x1="1" y1="1" x2="11" y2="11" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+            <line x1="11" y1="1" x2="1" y2="11" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+          </svg>
+          KILL
+        </button>
       </header>
       <main className="app-body">
         <VideoFeed

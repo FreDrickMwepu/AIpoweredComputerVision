@@ -1,7 +1,4 @@
 import React from "react";
-import SpeedCard from "./SpeedCard";
-import DistanceCard from "./DistanceCard";
-import GoalPredictionCard from "./GoalPredictionCard";
 import "./AnalyticsPanel.css";
 
 export default function AnalyticsPanel({ analytics }) {
@@ -17,28 +14,65 @@ export default function AnalyticsPanel({ analytics }) {
     total_frames,
   } = analytics;
 
+  const isGoal = goal_prediction === "GOAL";
+
   return (
     <aside className="analytics-panel">
-      <SpeedCard
-        speed={shot_speed_kmh}
-        peakSpeed={peak_speed_kmh}
-        ballPixel={ball_pixel}
-      />
-      <DistanceCard
-        distance={distance_to_goal_m}
-        coords3d={ball_3d}
-      />
-      <GoalPredictionCard
-        prediction={goal_prediction}
-        goalLineActive={goal_line_active}
-      />
-      <div className="frame-card">
-        <div className="card-label">FRAME</div>
+
+      {/* SHOT SPEED */}
+      <div className="analytics-section">
+        <div className="section-label">Shot Speed</div>
+        <div className="section-value">
+          {shot_speed_kmh ?? 0}<span className="unit">KM/H</span>
+        </div>
+        <div className="section-meta">
+          CURRENT SPEED: <span>{shot_speed_kmh ?? 0} KM/H</span>
+          &nbsp;&nbsp;PEAK: <span>{peak_speed_kmh ?? 0} KM/H</span>
+          <br />
+          BALL PX:&nbsp;
+          <span>
+            {ball_pixel ? `${ball_pixel[0]}  ${ball_pixel[1]}` : "— —"}
+          </span>
+        </div>
+      </div>
+
+      {/* BALL DISTANCE TO GOAL LINE */}
+      <div className="analytics-section">
+        <div className="section-label">Ball Distance to Goal Line</div>
+        <div className="section-value">
+          {distance_to_goal_m != null ? distance_to_goal_m.toFixed(1) : "—"}
+          <span className="unit">M</span>
+        </div>
+        <div className="section-meta">
+          {ball_3d ? (
+            <>
+              X: <span>{ball_3d.x}</span>
+              &nbsp;&nbsp;Y: <span>{ball_3d.y}</span>
+              &nbsp;&nbsp;Z: <span>{ball_3d.z}</span>
+            </>
+          ) : (
+            "X: —  Y: —  Z: —"
+          )}
+        </div>
+      </div>
+
+      {/* GOAL */}
+      <div className="analytics-section">
+        <div className="section-label">Goal?</div>
+        <div className={`goal-value ${isGoal ? "yes" : "no"}`}>
+          {isGoal ? "GOAL" : "NO"}
+        </div>
+        <div className={`detector-row ${goal_line_active ? "active" : "inactive"}`}>
+          CROSS DETECTOR: {goal_line_active ? "ACTIVE" : "INACTIVE"}
+        </div>
+      </div>
+
+      {/* FRAME */}
+      <div className="frame-section">
+        <div className="frame-label">Frame</div>
         <div className="frame-value">
           {frame_number}
-          {total_frames > 0 && (
-            <span className="frame-total"> / {total_frames}</span>
-          )}
+          {total_frames > 0 && ` / ${total_frames}`}
         </div>
         {total_frames > 0 && (
           <div className="progress-bar">
@@ -49,6 +83,7 @@ export default function AnalyticsPanel({ analytics }) {
           </div>
         )}
       </div>
+
     </aside>
   );
 }

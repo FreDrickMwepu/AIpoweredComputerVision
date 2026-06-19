@@ -1,4 +1,6 @@
 const { app, BrowserWindow, ipcMain } = require("electron");
+
+ipcMain.on("app:quit", () => app.quit());
 const path = require("path");
 
 let mainWindow;

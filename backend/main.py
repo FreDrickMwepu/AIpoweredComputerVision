@@ -51,6 +51,7 @@ YOLO_POSE_MIN_CONF = 0.3   # below this, fall back to MediaPipe
 CAMERA_RETRY_DELAY = 3.0   # seconds between camera open retries
 
 clients: set = set()
+stop_event: asyncio.Event | None = None
 
 
 def frame_to_b64(frame, quality=JPEG_QUALITY):
@@ -68,7 +69,15 @@ async def register(websocket):
     clients.add(websocket)
     log.info(f"Client connected — total: {len(clients)}")
     try:
-        await websocket.wait_closed()
+        async for raw in websocket:
+            try:
+                data = json.loads(raw)
+                if data.get("command") == "shutdown":
+                    log.info("Shutdown command received — stopping pipeline")
+                    if stop_event:
+                        stop_event.set()
+            except (json.JSONDecodeError, TypeError):
+                pass
     finally:
         clients.discard(websocket)
         log.info(f"Client disconnected — total: {len(clients)}")
@@ -178,12 +187,13 @@ async def cv_pipeline(source, stop_event: asyncio.Event):
         # --- Goal prediction ---
         goal_pred, confirmed = predictor.predict(ball_tracker, goal_det)
 
-        # Lock contact pose at first shot moment (ball moving fast toward goal)
-        if ball_tracker.speed_kmh > 15 and primary_pose and not contact_locked:
+        # Capture contact pose whenever the ball is moving and a pose is visible.
+        # Reset the lock when the ball slows to a stop so the next kick updates it.
+        if ball_tracker.speed_kmh < 1.0:
+            contact_locked = False
+        if ball_tracker.speed_kmh > 3 and primary_pose and not contact_locked:
             contact_pose_frame = capture_contact_pose(frame, primary_pose, primary_bbox)
             contact_locked = True
-        if confirmed:
-            contact_locked = False
 
         # --- Overlays ---
         annotated = frame.copy()
@@ -238,6 +248,7 @@ async def cv_pipeline(source, stop_event: asyncio.Event):
 
 
 async def main(source):
+    global stop_event
     stop_event = asyncio.Event()
 
     async with websockets.serve(register, HOST, PORT):

@@ -1,4 +1,6 @@
 ultralytics>=8.3.0
+rfdetr>=1.8.0
+supervision>=0.29.0
 lap>=0.5.12
 mediapipe==0.10.13
 opencv-python>=4.10.0
