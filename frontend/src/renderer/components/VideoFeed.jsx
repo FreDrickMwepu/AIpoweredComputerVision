@@ -7,34 +7,29 @@ const JOINT_ROWS = [
   { key: "knee_ankle",   label: "Knee / Ankle" },
 ];
 
-export default function VideoFeed({ frameB64, contactPoseB64, jointAngles }) {
+export default function VideoFeed({ videoImgRef, contactImgRef, jointAngles }) {
   return (
     <section className="video-section">
       <div className="video-wrapper">
-        {frameB64 ? (
-          <img
-            className="video-frame"
-            src={`data:image/jpeg;base64,${frameB64}`}
-            alt="Live feed"
-            draggable={false}
-          />
-        ) : (
-          <div className="video-placeholder">Waiting for camera feed…</div>
-        )}
+        {/* img always rendered; src written directly via ref for zero-React-overhead updates */}
+        <img
+          ref={videoImgRef}
+          className="video-frame"
+          alt="Live feed"
+          draggable={false}
+        />
 
         {/* Contact pose overlay — bottom-left corner */}
         <div className="contact-overlay">
           <div className="contact-overlay-label">Pose at Contact</div>
-          {contactPoseB64 ? (
-            <img
-              className="contact-overlay-img"
-              src={`data:image/jpeg;base64,${contactPoseB64}`}
-              alt="Pose at contact"
-              draggable={false}
-            />
-          ) : (
-            <div className="contact-overlay-placeholder">Awaiting kick…</div>
-          )}
+          <img
+            ref={contactImgRef}
+            className="contact-overlay-img"
+            alt="Pose at contact"
+            draggable={false}
+            style={{ display: "none" }}
+          />
+          <div className="contact-overlay-placeholder">Awaiting kick…</div>
         </div>
       </div>
 

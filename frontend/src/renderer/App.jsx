@@ -21,12 +21,14 @@ const DEFAULT_ANALYTICS = {
 };
 
 export default function App() {
-  const [frameB64, setFrameB64] = useState(null);
-  const [contactPoseB64, setContactPoseB64] = useState(null);
   const [analytics, setAnalytics] = useState(DEFAULT_ANALYTICS);
   const [connected, setConnected] = useState(false);
   const wsRef = useRef(null);
   const reconnectTimer = useRef(null);
+
+  // Direct DOM refs — frame and contact pose bypass React state entirely
+  const videoImgRef = useRef(null);
+  const contactImgRef = useRef(null);
 
   const connect = useCallback(() => {
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) return;
@@ -42,9 +44,24 @@ export default function App() {
     ws.onmessage = (evt) => {
       try {
         const data = JSON.parse(evt.data);
-        if (data.frame) setFrameB64(data.frame);
+
+        // Write video frame directly to <img> — no React re-render
+        if (data.frame && videoImgRef.current) {
+          videoImgRef.current.src = `data:image/jpeg;base64,${data.frame}`;
+        }
+
+        // Contact pose — same direct DOM write
+        if (data.contact_pose && contactImgRef.current) {
+          contactImgRef.current.src = `data:image/jpeg;base64,${data.contact_pose}`;
+          contactImgRef.current.style.display = "block";
+          if (contactImgRef.current.parentElement) {
+            const placeholder = contactImgRef.current.parentElement.querySelector(".contact-overlay-placeholder");
+            if (placeholder) placeholder.style.display = "none";
+          }
+        }
+
+        // Analytics only triggers React re-render (happens every INFER_EVERY frames)
         if (data.analytics) setAnalytics(data.analytics);
-        if (data.contact_pose) setContactPoseB64(data.contact_pose);
       } catch {
         // malformed message — ignore
       }
@@ -91,8 +108,8 @@ export default function App() {
       </header>
       <main className="app-body">
         <VideoFeed
-          frameB64={frameB64}
-          contactPoseB64={contactPoseB64}
+          videoImgRef={videoImgRef}
+          contactImgRef={contactImgRef}
           jointAngles={analytics.joint_angles}
         />
         <AnalyticsPanel analytics={analytics} />

@@ -45,10 +45,12 @@ HOST = "localhost"
 PORT = 8765
 FRAME_WIDTH = 1280
 FRAME_HEIGHT = 720
-JPEG_QUALITY = 70          # lower = faster, smaller payload
+JPEG_QUALITY = 60          # lower = faster, smaller payload
+DISPLAY_WIDTH = 960        # downscale before sending to reduce WebSocket payload
 CONF_THRESHOLD = 0.4
 YOLO_POSE_MIN_CONF = 0.3   # below this, fall back to MediaPipe
 CAMERA_RETRY_DELAY = 3.0   # seconds between camera open retries
+INFER_EVERY = 3            # run heavy ML every N frames; Kalman fills the gaps
 
 clients: set = set()
 stop_event: asyncio.Event | None = None
@@ -115,6 +117,14 @@ async def cv_pipeline(source, stop_event: asyncio.Event):
     contact_pose_frame = None
     contact_locked = False
 
+    # Cached inference results reused on non-inference frames
+    cached_players = []
+    cached_ball = None
+    cached_primary_pose = None
+    cached_primary_bbox = None
+    cached_joint_angles = None
+    infer_idx = 0
+
     is_live = isinstance(source, int)
     loop = asyncio.get_event_loop()
 
@@ -148,38 +158,47 @@ async def cv_pipeline(source, stop_event: asyncio.Event):
                 contact_locked = False
                 continue
         consecutive_failures = 0
+        infer_idx += 1
+        run_infer = (infer_idx % INFER_EVERY == 0)
 
-        # --- Detection ---
-        players, ball, _ = await loop.run_in_executor(None, detector.detect, frame)
+        # --- Detection (heavy — runs every INFER_EVERY frames) ---
+        if run_infer:
+            players, ball, _ = await loop.run_in_executor(None, detector.detect, frame)
 
-        # --- Pose estimation (YOLO Pose, MediaPipe fallback) ---
-        yolo_poses = await loop.run_in_executor(None, detector.detect_pose, frame)
-        primary_pose = None
-        primary_bbox = None
+            primary_bbox = players[0]["bbox"] if players else None
 
-        if players:
-            primary_player = players[0]
-            primary_bbox = primary_player["bbox"]
-
-        if yolo_poses:
-            best_pose = yolo_poses[0]
-            kps = best_pose["keypoints"]
-            confs = best_pose["conf"]
-            mean_conf = float(np.mean([c for c in confs if c > 0]))
-            if mean_conf >= YOLO_POSE_MIN_CONF:
-                primary_pose = kps
-            else:
+            yolo_poses = await loop.run_in_executor(None, detector.detect_pose, frame)
+            primary_pose = None
+            if yolo_poses:
+                best_pose = yolo_poses[0]
+                kps = best_pose["keypoints"]
+                confs = best_pose["conf"]
+                mean_conf = float(np.mean([c for c in confs if c > 0]))
+                if mean_conf >= YOLO_POSE_MIN_CONF:
+                    primary_pose = kps
+                else:
+                    primary_pose = await loop.run_in_executor(
+                        None, pose_est.mediapipe_fallback, frame, primary_bbox
+                    )
+            elif primary_bbox is not None:
                 primary_pose = await loop.run_in_executor(
                     None, pose_est.mediapipe_fallback, frame, primary_bbox
                 )
-        elif primary_bbox is not None:
-            primary_pose = await loop.run_in_executor(
-                None, pose_est.mediapipe_fallback, frame, primary_bbox
-            )
+
+            cached_players = players
+            cached_ball = ball
+            cached_primary_pose = primary_pose
+            cached_primary_bbox = primary_bbox
+            cached_joint_angles = pose_est.compute_joint_angles(primary_pose) if primary_pose else None
+        else:
+            players = cached_players
+            ball = cached_ball
+            primary_pose = cached_primary_pose
+            primary_bbox = cached_primary_bbox
 
         # --- Ball tracking ---
-        ball_center = None
-        if ball:
+        # Kalman update on inference frames; predict-only on skipped frames
+        if run_infer and ball:
             ball_center = ball_tracker.update(ball["center"])
         else:
             ball_center = ball_tracker.predict()
@@ -213,7 +232,6 @@ async def cv_pipeline(source, stop_event: asyncio.Event):
         # --- Analytics payload ---
         dist = goal_det.distance_to_goal_line(ball_center) if ball_center else 0.0
         ball_3d = analytics.ball_3d_coords(ball_center, goal_det)
-        joint_angles = pose_est.compute_joint_angles(primary_pose) if primary_pose else None
 
         payload = analytics.build_payload(
             frame_number=cam.frame_count,
@@ -224,12 +242,20 @@ async def cv_pipeline(source, stop_event: asyncio.Event):
             ball_3d=ball_3d,
             goal_prediction=goal_pred,
             goal_line_active=True,
-            joint_angles=joint_angles,
+            joint_angles=cached_joint_angles,
             players=[{"id": p["id"], "bbox": p["bbox"]} for p in players],
         )
 
         # --- Encode and broadcast ---
-        frame_b64 = frame_to_b64(annotated)
+        # Downscale annotated frame for display to cut WebSocket payload
+        h, w = annotated.shape[:2]
+        if w > DISPLAY_WIDTH:
+            scale = DISPLAY_WIDTH / w
+            display = cv2.resize(annotated, (DISPLAY_WIDTH, int(h * scale)),
+                                 interpolation=cv2.INTER_LINEAR)
+        else:
+            display = annotated
+        frame_b64 = frame_to_b64(display)
         contact_b64 = frame_to_b64(contact_pose_frame) if contact_pose_frame is not None else None
 
         message = json.dumps({
@@ -238,9 +264,7 @@ async def cv_pipeline(source, stop_event: asyncio.Event):
             "contact_pose": contact_b64,
         })
         await broadcast(message)
-
-        # Pace to ~30 fps max
-        await asyncio.sleep(1 / 30)
+        await asyncio.sleep(0)  # yield to event loop without artificial delay
 
     cam.release()
     pose_est.close()
